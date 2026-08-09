@@ -119,6 +119,38 @@ async def test_failed_flight_without_waiters_is_not_reported_to_the_loop() -> No
     assert reported == []
 
 
+async def test_an_error_that_reaches_a_waiter_is_not_also_reported_to_the_loop() -> None:
+    loop = asyncio.get_running_loop()
+    reported: list[dict[str, Any]] = []
+    loop.set_exception_handler(lambda _loop, context: reported.append(context))
+
+    group = Coalescer()
+    started = asyncio.Event()
+
+    async def load_article() -> None:
+        started.set()
+        await asyncio.sleep(0.05)
+        raise ConnectionError("upstream 503")
+
+    leader = asyncio.create_task(group.do("k", load_article))
+    await started.wait()
+    follower = asyncio.create_task(group.do("k", load_article))
+    await asyncio.sleep(0)
+
+    follower.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await follower
+
+    with pytest.raises(ConnectionError):
+        await leader
+
+    await asyncio.sleep(0.05)
+    gc.collect()
+    await asyncio.sleep(0)
+
+    assert reported == []
+
+
 async def test_a_flight_that_fails_while_being_cancelled_is_not_reported_to_the_loop() -> None:
     loop = asyncio.get_running_loop()
     reported: list[dict[str, Any]] = []

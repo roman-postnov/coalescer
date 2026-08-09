@@ -88,7 +88,8 @@ class Coalescer:
 
         flight.waiters += 1
         try:
-            return cast("T", await asyncio.shield(flight.task))
+            await asyncio.wait([flight.task])
+            return cast("T", flight.task.result())
         finally:
             flight.waiters -= 1
             if flight.waiters == 0 and not flight.task.done():
