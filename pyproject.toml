@@ -60,6 +60,9 @@ path = "src/coalescer/__init__.py"
 [tool.hatch.build.targets.wheel]
 packages = ["src/coalescer"]
 
+[tool.hatch.build.targets.sdist]
+exclude = ["/assets"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "strict"

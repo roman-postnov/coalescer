@@ -1,0 +1,369 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>coalescer — social preview</title>
+<!--
+  Source for assets/social-preview.png. Render with: bash assets/render.sh
+  Needs a network for the type; a render without it carries a red banner.
+-->
+<style>
+  :root {
+    --bg: #050609;
+    --title: #f2f4f7;
+    --sub: #8b95a5;
+    --body: #e8ecf2;
+    --muted: #aab6c6;
+    --dim: #78859a;
+    --arrow: #7c8798;
+    --amber: #ff9f2a;
+  }
+
+  html, body { margin: 0; padding: 0; background: var(--bg); }
+
+  body {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .card {
+    position: relative;
+    width: 1280px;
+    height: 640px;
+    overflow: hidden;
+    background: var(--bg);
+    font-family: "Geist Mono", monospace;
+    font-variant-ligatures: none;
+  }
+
+  .grid {
+    position: absolute;
+    inset: 0;
+    background-image:
+      repeating-linear-gradient(to right, rgba(255, 255, 255, .018) 0 1px, transparent 1px 40px),
+      repeating-linear-gradient(to bottom, rgba(255, 255, 255, .018) 0 1px, transparent 1px 40px);
+  }
+
+  .fan { position: absolute; inset: 0; }
+
+  /* will-change gives the copy its own layer, which turns subpixel antialiasing off.
+     Chromium on Linux ignores -webkit-font-smoothing and otherwise bakes colour
+     fringes into the letter edges. */
+  .text {
+    position: absolute;
+    left: 80px;
+    top: 50%;
+    transform: translateY(-50%);
+    will-change: transform;
+  }
+
+  /* Sizes are decided by the 640x320 render. A row much past 600px pushes the fan's
+     tips out and flattens that band of its left edge, so the copy stays short. */
+  .title {
+    font-size: 80px;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: .01em;
+    color: var(--title);
+  }
+
+  .sub {
+    margin-top: 13px;
+    font-size: 33px;
+    font-weight: 500;
+    line-height: 1;
+    color: var(--sub);
+  }
+
+  .hero {
+    font-family: "Archivo", sans-serif;
+    margin-top: 42px;
+    font-size: 36px;
+    font-weight: 500;
+    line-height: 1;
+    color: var(--body);
+    white-space: nowrap;
+  }
+  /* Kode Mono for its slashed zero: the "zero" feature does not survive the text=
+     subset, so the face itself has to draw it. */
+  .hero .n     { font-family: "Kode Mono", monospace; font-weight: 700; color: var(--muted); }
+  .hero .hot   { font-family: "Kode Mono", monospace; font-weight: 700; color: var(--amber); }
+  .hero .arrow { color: var(--arrow); }
+
+  .foot {
+    margin-top: 34px;
+    font-size: 23px;
+    font-weight: 500;
+    line-height: 1;
+    color: var(--dim);
+  }
+  .foot .sep { color: var(--amber); opacity: .8; }
+</style>
+
+<div class="card">
+  <div class="grid"></div>
+
+  <svg class="fan" width="1280" height="640" viewBox="0 0 1280 640" fill="none">
+    <defs>
+      <!-- Gone by x=980, where #heat takes over, so grey never reaches the neck. -->
+      <linearGradient id="cool" x1="500" y1="0" x2="990" y2="0" gradientUnits="userSpaceOnUse">
+        <stop offset="0"   stop-color="#8fa3c0"/>
+        <stop offset=".45" stop-color="#9fb3cc"/>
+        <stop offset=".72" stop-color="#a4b8d2"/>
+        <stop offset=".86" stop-color="#b0c3dc"/>
+        <stop offset=".93" stop-color="#c0d2e8" stop-opacity=".72"/>
+        <stop offset="1"   stop-color="#d0dff2" stop-opacity="0"/>
+      </linearGradient>
+
+      <!-- Amber, not white: at the neck overlapping strokes saturate each pixel row,
+           so this becomes the colour of the merge. -->
+      <linearGradient id="heat" x1="880" y1="0" x2="1085" y2="0" gradientUnits="userSpaceOnUse">
+        <stop offset="0"   stop-color="#ffe8c4" stop-opacity="0"/>
+        <stop offset=".25" stop-color="#ffe0c0" stop-opacity=".32"/>
+        <stop offset=".40" stop-color="#ffd0a0" stop-opacity=".55"/>
+        <stop offset=".50" stop-color="#ffc78c" stop-opacity=".75"/>
+        <stop offset=".60" stop-color="#ffd3a2" stop-opacity=".85"/>
+        <stop offset=".70" stop-color="#ffeacd" stop-opacity=".88"/>
+        <stop offset=".82" stop-color="#fffaf2" stop-opacity=".72"/>
+        <stop offset="1"   stop-color="#ffffff" stop-opacity="0"/>
+      </linearGradient>
+
+      <!-- Stops come from GLOW in the script. -->
+      <linearGradient id="halo" x1="0" y1="248" x2="0" y2="392" gradientUnits="userSpaceOnUse"></linearGradient>
+
+      <linearGradient id="beam" x1="972" y1="0" x2="1280" y2="0" gradientUnits="userSpaceOnUse">
+        <stop offset="0"   stop-color="#fffdf5"/>
+        <stop offset=".25" stop-color="#fffbe8"/>
+        <stop offset=".60" stop-color="#fff8d8"/>
+        <stop offset="1"   stop-color="#fff2bc"/>
+      </linearGradient>
+
+      <!-- The glow ramps in under the fan, the core later and over it; together they
+           bleach the merge. Masks rather than feGaussianBlur, so the falloff cannot
+           move with the Chromium version. -->
+      <linearGradient id="glow-ramp" x1="946" y1="0" x2="1012" y2="0" gradientUnits="userSpaceOnUse">
+        <stop offset="0"   stop-color="#000000"/>
+        <stop offset=".25" stop-color="#2e2e2e"/>
+        <stop offset=".52" stop-color="#7d7d7d"/>
+        <stop offset=".78" stop-color="#d2d2d2"/>
+        <stop offset="1"   stop-color="#ffffff"/>
+      </linearGradient>
+      <mask id="ignite-glow" maskUnits="userSpaceOnUse" x="0" y="0" width="1280" height="640">
+        <rect x="946" y="0" width="66" height="640" fill="url(#glow-ramp)"/>
+        <rect x="1012" y="0" width="268" height="640" fill="#ffffff"/>
+      </mask>
+
+      <linearGradient id="core-ramp" x1="982" y1="0" x2="1038" y2="0" gradientUnits="userSpaceOnUse">
+        <stop offset="0"   stop-color="#000000"/>
+        <stop offset=".30" stop-color="#232323"/>
+        <stop offset=".60" stop-color="#8a8a8a"/>
+        <stop offset=".85" stop-color="#dedede"/>
+        <stop offset="1"   stop-color="#ffffff"/>
+      </linearGradient>
+      <mask id="ignite-core" maskUnits="userSpaceOnUse" x="0" y="0" width="1280" height="640">
+        <rect x="982" y="0" width="56" height="640" fill="url(#core-ramp)"/>
+        <rect x="1038" y="0" width="242" height="640" fill="#ffffff"/>
+      </mask>
+
+      <radialGradient id="spark" cx="0" cy="0" r="1"
+        gradientUnits="userSpaceOnUse"
+        gradientTransform="translate(1014 320) scale(60 13)">
+        <stop offset="0"   stop-color="#ffffff" stop-opacity=".42"/>
+        <stop offset=".45" stop-color="#fff4dc" stop-opacity=".30"/>
+        <stop offset="1"   stop-color="#ff9f2a" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+
+    <g mask="url(#ignite-glow)">
+      <rect x="946" y="248" width="334" height="144" fill="url(#halo)"/>
+    </g>
+
+    <!-- filled by draw() -->
+    <g id="flights"></g>
+
+    <g mask="url(#ignite-core)">
+      <path d="M972 320 H1280" stroke="#ffe6b0" stroke-width="5.2" stroke-opacity=".82"/>
+      <path d="M972 320 H1280" stroke="url(#beam)" stroke-width="2.4"/>
+      <ellipse cx="1014" cy="320" rx="60" ry="13" fill="url(#spark)"/>
+    </g>
+  </svg>
+
+  <div class="text">
+    <div class="title">coalescer</div>
+    <div class="sub">singleflight for asyncio</div>
+    <div class="hero">
+      <span class="n">100</span> concurrent callers
+      <span class="arrow">&#8594;</span>
+      <span class="hot">1</span> query
+    </div>
+    <div class="foot">
+      zero dependencies <span class="sep">&middot;</span> Python 3.10+
+    </div>
+  </div>
+</div>
+
+<script>
+  // Google's `latin` subset has no U+2192, so the arrow needs `text=`. The set is read
+  // from the document so editing the copy cannot leave a glyph behind.
+  const glyphs = [...new Set(
+    document.querySelector(".text").textContent.replace(/\s+/g, " ")
+  )].sort().join("");
+  const sheet = document.createElement("link");
+  sheet.rel = "stylesheet";
+  // Only the weights actually set: an unused one never loads and fails arrived().
+  sheet.href = "https://fonts.googleapis.com/css2"
+    + "?family=" + encodeURIComponent("Geist Mono:wght@500;700")
+    + "&family=" + encodeURIComponent("Kode Mono:wght@700")
+    + "&family=" + encodeURIComponent("Archivo:wght@500")
+    + "&text=" + encodeURIComponent(glyphs)
+    + "&display=block";
+  document.head.appendChild(sheet);
+
+  // check() answers true when the stylesheet never arrived at all, hence the loaded set
+  // too. Its strings come from the document because a typed one goes stale and then
+  // asks for glyphs the subset no longer carries.
+  const say = sel => document.querySelector(sel).textContent.replace(/\s+/g, " ").trim();
+  const arrived = () => {
+    const loaded = [...document.fonts]
+      .filter(f => f.status === "loaded")
+      .map(f => f.family.replace(/['"]/g, "").toLowerCase());
+    const figures = [...document.querySelectorAll(".hero .n, .hero .hot")]
+      .map(e => e.textContent).join("");
+    return ["geist mono", "kode mono", "archivo"].every(f => loaded.includes(f))
+      && document.fonts.check('700 80px "Geist Mono"', say(".title"))
+      && document.fonts.check('500 23px "Geist Mono"', say(".sub") + say(".foot"))
+      && document.fonts.check('700 36px "Kode Mono"', figures)
+      && document.fonts.check('500 36px "Archivo"', say(".hero"));
+  };
+
+  // draw() measures the text, so it waits for the type. fonts.ready can settle before a
+  // stylesheet appended from script is parsed, hence the poll.
+  document.fonts.ready.then(() => {
+    let waited = 0;
+    const tick = setInterval(() => {
+      const ok = arrived();
+      if (!ok && (waited += 100) < 2500) return;
+      clearInterval(tick);
+      if (!ok) {
+        const warn = document.createElement("div");
+        warn.textContent = "WEB FONTS DID NOT LOAD - THIS RENDER IS INVALID";
+        warn.style.cssText = "position:absolute;left:0;right:0;top:0;z-index:9;background:#c1121f;"
+          + "color:#fff;font:700 20px/2 system-ui,sans-serif;text-align:center;letter-spacing:.08em";
+        document.querySelector(".card").appendChild(warn);
+      }
+      draw();
+    }, 100);
+  });
+
+  const CY = 320;
+  const SPREAD = 252;
+  const N = 36;          // 100 would flood into a solid fill
+  const XEND = 1100;     // past here the outermost line is inside the beam core
+
+  // A Gaussian CDF rather than a polynomial easing: analytic in both tails, so a line
+  // leaves the horizontal and joins the beam without a corner. A&S 7.1.26.
+  function erf(x) {
+    const s = x < 0 ? -1 : 1;
+    x = Math.abs(x);
+    const t = 1 / (1 + 0.3275911 * x);
+    const y = 1 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t
+                  - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x);
+    return s * y;
+  }
+  const cdf = z => 0.5 * (1 + erf(z / Math.SQRT2));
+
+  // Per line, not shared: inner lines turn over earlier and then run flat into the neck,
+  // which is what packs the bundle. |offset| has to stay monotonic in |t| whatever these
+  // become, or the fan reads as a tangle; the check in draw() asserts it.
+  const centreOf = at => 849 + 46 * at;
+  const sigmaOf  = at => 84  - 19 * at;
+  const offsetAt = (t, x) => {
+    const at = Math.abs(t);
+    return SPREAD * t * (1 - cdf((x - centreOf(at)) / sigmaOf(at)));
+  };
+
+  // Seeded, so renders are byte-identical and diffs stay meaningful.
+  let seed = 1337;
+  const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+
+  // Per row, not one box around the block: the rows differ in length, and a single box
+  // guards the whole height at the widest one. Range, because rows are full width.
+  function textRows() {
+    const card = document.querySelector(".card").getBoundingClientRect();
+    return [...document.querySelectorAll(".text > div")].map(row => {
+      const r = document.createRange();
+      r.selectNodeContents(row);
+      const b = r.getBoundingClientRect();
+      return { right: b.right - card.left, top: b.top - card.top, bottom: b.bottom - card.top };
+    });
+  }
+
+  function draw() {
+    const ROWS = textRows();
+    seed = 1337;
+
+    const lines = [];
+    for (let i = 0; i < N; i++) {
+      // Jitter t, not y, so |t| stays the only input to both the offset and the shape.
+      const t = (i - (N - 1) / 2) / ((N - 1) / 2) + (rnd() - .5) * 6 / SPREAD;
+      const at = Math.abs(t);
+      const y0 = CY + SPREAD * t;
+
+      let x0 = 505 + 132 * (1 - at ** 2) + (rnd() - .5) * 26;
+      // Jittered rather than fixed, or every clamped tip lands on the same x. Drawn for
+      // every line so the sequence does not shift with the copy.
+      const pad = 22 + rnd() * 20;
+      for (const row of ROWS) {
+        if (y0 > row.top - 8 && y0 < row.bottom + 8) x0 = Math.max(x0, row.right + pad);
+      }
+
+      // 3px steps: the line hits 57 degrees, where coarser shows as faceting.
+      let xFlat = x0;
+      while (xFlat < XEND && Math.abs(offsetAt(t, xFlat) - SPREAD * t) < .3) xFlat += 2;
+      const pts = [];
+      for (let x = xFlat; x <= XEND; x += 3) pts.push(`${x} ${(CY + offsetAt(t, x)).toFixed(1)}`);
+      pts.push(`${XEND} ${(CY + offsetAt(t, XEND)).toFixed(1)}`);
+      const d = `M${x0.toFixed(1)} ${y0.toFixed(1)} H${xFlat} L` + pts.join(" L");
+
+      lines.push({ d, x0, y0, t, op: (.56 + rnd() * .11).toFixed(3) });
+    }
+
+    // stroke-opacity caps a gradient's alpha from above, so the heat needs passes of its
+    // own, and they have to stay inside the line: by x=938 neighbours are 3px apart, and
+    // anything wider fills the gaps and turns the neck into one white blob.
+    const svg = [];
+    for (const l of lines) svg.push(`<path d="${l.d}" stroke="url(#cool)" stroke-width="1.0" stroke-opacity="${l.op}" fill="none"/>`);
+    for (const l of lines) svg.push(`<path d="${l.d}" stroke="url(#heat)" stroke-width="2.4" stroke-opacity=".05" fill="none"/>`);
+    for (const l of lines) svg.push(`<path d="${l.d}" stroke="url(#heat)" stroke-width="1.0" fill="none"/>`);
+    for (const l of lines) svg.push(`<circle cx="${l.x0.toFixed(1)}" cy="${l.y0.toFixed(1)}" r="2.2" fill="#9fb3cc" fill-opacity="${Math.min(1, l.op * 1.35).toFixed(3)}"/>`);
+    document.getElementById("flights").innerHTML = svg.join("");
+
+    // Distance from the axis in px, alpha, colour. The peak is at 3px, not 0: the core
+    // and the strokes cover the middle.
+    const GLOW = [[0, .55, "#ffb84c"], [2, .80, "#ffa830"], [3, .886, "#ff9e1b"],
+                  [4, .78, "#ff8804"], [6, .59, "#ff7f05"], [9, .385, "#ff7d05"],
+                  [12, .28, "#ff7e0e"], [16, .19, "#ff8c19"], [22, .125, "#ff9635"],
+                  [29, .08, "#ffa659"], [40, .05, "#ffbf7f"], [54, .02, "#ffcfa8"],
+                  [72, 0, "#ffcfa8"]];
+    const half = 72, stops = [];
+    for (let k = GLOW.length - 1; k >= 0; k--) stops.push([.5 - GLOW[k][0] / (2 * half), GLOW[k]]);
+    for (let k = 1; k < GLOW.length; k++)      stops.push([.5 + GLOW[k][0] / (2 * half), GLOW[k]]);
+    document.getElementById("halo").innerHTML = stops
+      .map(([o, [, a, c]]) => `<stop offset="${o.toFixed(4)}" stop-color="${c}" stop-opacity="${a}"/>`)
+      .join("");
+
+    let crossings = 0;
+    for (let x = 480; x <= XEND; x += 1) {
+      const below = lines.filter(l => l.t > 0).sort((a, b) => a.t - b.t);
+      let prev = -1;
+      for (const l of below) {
+        const d = offsetAt(l.t, x);
+        if (prev >= 0 && d < prev - 0.01) crossings++;
+        prev = d;
+      }
+    }
+    console.log(`lines=${lines.length} crossings=${crossings} ` +
+                `tips=${Math.min(...lines.map(l => l.x0)).toFixed(0)}..${Math.max(...lines.map(l => l.x0)).toFixed(0)} ` +
+                `rows=${ROWS.map(r => r.right.toFixed(0)).join(",")}`);
+  }
+</script>

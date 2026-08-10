@@ -1,5 +1,7 @@
 # coalescer
 
+![One hundred concurrent callers converging into a single query](https://raw.githubusercontent.com/roman-postnov/coalescer/master/assets/social-preview-small.png)
+
 [![PyPI](https://img.shields.io/pypi/v/coalescer.svg)](https://pypi.org/project/coalescer/)
 [![Python](https://img.shields.io/pypi/pyversions/coalescer.svg)](https://pypi.org/project/coalescer/)
 [![CI](https://github.com/roman-postnov/coalescer/actions/workflows/ci.yml/badge.svg)](https://github.com/roman-postnov/coalescer/actions/workflows/ci.yml)
