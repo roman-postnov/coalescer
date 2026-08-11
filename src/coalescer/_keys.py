@@ -7,24 +7,49 @@ __all__ = ["KeyBuilder", "build_key", "default_key_builder"]
 
 KeyBuilder = Callable[..., Hashable]
 
+_SNAPSHOT = object()
+# Typed as object so that mypy allows the identity check against a subclass's own __eq__.
+_DICT_EQ: object = dict.__eq__
+
+
+def _snapshot(value: Any) -> Any:
+    """Rewrite the builtin containers into hashable snapshots, leaving the rest alone."""
+    kind = type(value)
+    if isinstance(value, (list, tuple)):
+        return (_SNAPSHOT, kind, tuple([_snapshot(item) for item in value]))
+    if isinstance(value, dict):
+        pairs = [(name, _snapshot(item)) for name, item in value.items()]
+        # A mapping with an __eq__ of its own may compare by order, as OrderedDict does; keep it.
+        return (_SNAPSHOT, kind, frozenset(pairs) if kind.__eq__ is _DICT_EQ else tuple(pairs))
+    if isinstance(value, (set, frozenset)):
+        return (_SNAPSHOT, kind, frozenset(value))
+    return value
+
 
 def default_key_builder(func: Callable[..., Any], /, *args: Any, **kwargs: Any) -> Hashable:
-    """Build a key from the function identity and its arguments.
+    """Build a key from the function itself and its arguments.
 
     The parts are kept as a tuple, so the arguments are keyed by value and no
-    string is built for them. Arguments that cannot be hashed — a list, a dict,
-    a plain dataclass — fall back to a ``repr`` of the whole call, where module
-    and qualified name are joined with ``:`` because dots live inside both.
-    That fallback renders the arguments in full, so pass a ``key_builder`` when
-    they are large.
+    string is built for them. A list, dict, set or tuple is keyed by a snapshot
+    of what it holds; anything else that cannot be hashed raises ``TypeError``,
+    since keying it would mean deciding what its author meant by equal.
     """
-    module = getattr(func, "__module__", "") or ""
-    qualname = getattr(func, "__qualname__", None) or repr(func)
-    parts = (module, qualname, args, tuple(sorted(kwargs.items())))
+    parts: Hashable = (func, args, tuple(sorted(kwargs.items())))
     try:
         hash(parts)
     except TypeError:
-        return f"{module}:{qualname}.{args!r}.{sorted(kwargs.items())!r}"
+        pass
+    else:
+        return parts
+
+    try:
+        parts = (func, _snapshot(args), tuple(sorted((name, _snapshot(v)) for name, v in kwargs.items())))
+        hash(parts)
+    except (TypeError, RecursionError):
+        raise TypeError(
+            "coalescer: cannot build a default key for this call. Pass a key_builder or a fixed "
+            "key — or noself=True, if it is self that cannot be keyed."
+        ) from None
     return parts
 
 

@@ -17,6 +17,12 @@ T = TypeVar("T")
 _Decorated = Callable[P, Coroutine[Any, Any, T]]
 
 
+def _is_async_callable(fn: object) -> bool:
+    return not isinstance(fn, type) and (
+        inspect.iscoroutinefunction(fn) or (callable(fn) and inspect.iscoroutinefunction(fn.__call__))
+    )
+
+
 @overload
 def coalesce(func: Callable[P, Awaitable[T]], /) -> _Decorated[P, T]: ...
 
@@ -72,14 +78,20 @@ def coalesce(
     """
 
     def decorate(fn: Callable[P, Awaitable[T]]) -> _Decorated[P, T]:
-        if not inspect.iscoroutinefunction(fn):
+        if not _is_async_callable(fn):
             raise TypeError(
                 f"@coalesce expects an async function, got {getattr(fn, '__name__', fn)!r}. "
                 "For other awaitable-returning callables use Coalescer().do(...) directly."
             )
-        if timeout is not None and timeout <= 0:
+        if noself and not inspect.isfunction(fn):
+            raise TypeError(
+                f"@coalesce(noself=True) has no self to drop from {getattr(fn, '__name__', fn)!r}. "
+                "Decorate the function itself, or drop noself."
+            )
+        # NaN slips through `timeout <= 0`, then fires a TimeoutError over work that had finished.
+        if timeout is not None and not timeout > 0:
             raise ValueError(
-                f"@coalesce(timeout={timeout!r}) would never let the call run. "
+                f"@coalesce(timeout={timeout!r}) is not a deadline the call can meet. "
                 "Pass a positive number of seconds, or None for no deadline."
             )
 

@@ -2,6 +2,9 @@ from __future__ import annotations
 
 import asyncio
 import inspect
+from collections.abc import Callable, Coroutine
+from dataclasses import dataclass
+from typing import Any
 
 import pytest
 
@@ -171,6 +174,70 @@ async def test_decorated_function_exposes_its_group() -> None:
         return None
 
     assert isinstance(get_article.coalescer, Coalescer)  # type: ignore[attr-defined]
+
+
+async def test_an_object_with_an_async_call_is_accepted(db: FakeDB) -> None:
+    class Loader:
+        async def __call__(self, article_id: int) -> dict[str, int]:
+            return await db.load(article_id)
+
+    load = coalesce()(Loader())
+
+    await asyncio.gather(*(load(1) for _ in range(10)))
+
+    assert db.calls == 1
+
+
+async def test_noself_is_rejected_where_there_is_no_self_to_drop() -> None:
+    class Loader:
+        async def __call__(self, article_id: int) -> None:
+            return None
+
+    with pytest.raises(TypeError, match="no self to drop"):
+        coalesce(noself=True)(Loader())
+
+    with pytest.raises(TypeError, match="no self to drop"):
+        coalesce(noself=True)(Loader().__call__)
+
+
+async def test_a_class_with_an_async_call_is_rejected_at_decoration_time() -> None:
+    class Loader:
+        async def __call__(self) -> None:
+            return None
+
+    with pytest.raises(TypeError, match="async function"):
+        coalesce()(Loader)  # type: ignore[arg-type]
+
+
+async def test_functions_from_one_factory_stay_apart_in_a_shared_group() -> None:
+    group = Coalescer()
+
+    def make_loader(value: str) -> Callable[[], Coroutine[Any, Any, str]]:
+        @coalesce(group=group)
+        async def load() -> str:
+            await asyncio.sleep(0.01)
+            return value
+
+        return load
+
+    first, second = make_loader("first"), make_loader("second")
+
+    from_first, from_second = await asyncio.gather(first(), second())
+
+    assert (from_first, from_second) == ("first", "second")
+
+
+async def test_an_unkeyable_argument_says_what_to_do_about_it() -> None:
+    @dataclass
+    class Filters:
+        since: str
+
+    @coalesce()
+    async def search(filters: Filters) -> None:
+        return None
+
+    with pytest.raises(TypeError, match="key_builder"):
+        await search(Filters("today"))
 
 
 async def test_a_sync_function_is_rejected_at_decoration_time() -> None:
