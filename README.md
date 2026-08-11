@@ -53,7 +53,7 @@ nothing is there yet
    ├── caller 1 ──► do the work ──┐
    ├── caller 2 ──► do the work   │  100 identical calls
    ├── caller 3 ──► do the work   │  for one result
-   └── ...        ──► do the work ─┘
+   └── ...      ──► do the work ──┘
 ```
 
 Where this shows up:
@@ -119,7 +119,7 @@ async def get_article(article_id: int) -> dict:
 - `await group.do(key, fn, *args, **kwargs)` — run `fn`, or join the call already running for `key`.
 - `group.forget(key)` — stop new callers from joining the current flight. The one in progress still
   serves its own waiters; the next call starts fresh.
-- `len(group)` — how many flights are in the air.
+- `len(group)` — how many keys can be joined right now.
 
 A decorated function carries its group as an attribute, so you can reach the same controls:
 
@@ -154,11 +154,13 @@ group.forget(...)
 )
 ```
 
-By default the key is a tuple of the function's module, qualified name, and the arguments
-themselves, so arguments are compared by value — two equal objects share a flight even when their
-`repr()` would differ. Arguments that cannot be hashed (a list, a dict, a plain dataclass) fall back
-to a `repr()` of the whole call, which renders them in full; pass a `key_builder` when they are
-large.
+By default calls share a flight when their arguments are of the same type and equal — lists, dicts,
+sets and tuples included, however deeply nested. A method is keyed per instance, so `noself=True` is
+what you want when callers build their own instance instead of sharing one.
+
+An argument that is none of those and cannot be hashed — a plain dataclass, say — raises
+`TypeError`: pass a `key_builder`, a fixed `key`, or `noself=True` when it is the instance a
+decorated method was called on.
 
 ## Timeouts
 

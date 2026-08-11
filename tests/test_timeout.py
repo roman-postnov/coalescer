@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import math
 
 import pytest
 
@@ -81,9 +82,17 @@ async def test_the_group_is_usable_again_after_a_timeout(db: FakeDB) -> None:
 
 
 async def test_a_nonpositive_timeout_is_rejected_at_decoration_time() -> None:
-    with pytest.raises(ValueError, match="would never let the call run"):
+    with pytest.raises(ValueError, match="not a deadline"):
 
         @coalesce(timeout=0)
+        async def never_runs() -> None:
+            return None
+
+
+async def test_a_nan_timeout_is_rejected_at_decoration_time() -> None:
+    with pytest.raises(ValueError, match="not a deadline"):
+
+        @coalesce(timeout=math.nan)
         async def never_runs() -> None:
             return None
 

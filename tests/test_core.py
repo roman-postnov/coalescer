@@ -4,7 +4,7 @@ import asyncio
 
 import pytest
 
-from coalescer import Coalescer
+from coalescer import Coalescer, coalesce
 from tests.helpers import FakeDB
 
 pytestmark = pytest.mark.asyncio
@@ -139,6 +139,128 @@ async def test_unhashable_key_is_rejected_with_a_useful_message(db: FakeDB) -> N
 
     with pytest.raises(TypeError, match="hashable"):
         await group.do({"article": 1}, db.load, 1)  # type: ignore[arg-type]
+
+
+async def test_a_flight_that_joins_itself_is_refused(db: FakeDB) -> None:
+    group = Coalescer()
+
+    async def work() -> None:
+        await group.do("k", work)
+
+    with pytest.raises(RuntimeError, match="cannot join itself"):
+        await group.do("k", work)
+
+    assert len(group) == 0
+    assert await group.do("k", db.load, 1) == {"id": 1}
+
+
+async def test_a_flight_that_joins_itself_through_a_task_it_was_handed_is_refused() -> None:
+    group = Coalescer()
+
+    async def inner() -> None:
+        await group.do("k", lambda: existing)
+
+    existing = asyncio.ensure_future(inner())
+
+    with pytest.raises(RuntimeError, match="cannot join itself"):
+        await group.do("k", lambda: existing)
+
+    assert existing.done()
+    assert len(group) == 0
+
+
+async def test_the_self_join_message_does_not_render_the_whole_key() -> None:
+    group = Coalescer()
+    key = tuple(range(100))
+
+    async def work() -> None:
+        await group.do(key, work)
+
+    with pytest.raises(RuntimeError) as caught:
+        await group.do(key, work)
+
+    assert "99" not in str(caught.value)
+
+
+async def test_a_flight_that_joins_itself_from_a_spawned_task_is_refused(db: FakeDB) -> None:
+    group = Coalescer()
+
+    async def work() -> None:
+        await asyncio.create_task(group.do("k", work))
+
+    with pytest.raises(RuntimeError, match="cannot join itself"):
+        await group.do("k", work)
+
+    assert len(group) == 0
+    assert await group.do("k", db.load, 1) == {"id": 1}
+
+
+async def test_a_flight_that_joins_itself_through_a_timeout_is_refused() -> None:
+    group = Coalescer()
+
+    @coalesce(group=group, key="k", timeout=1)
+    async def work() -> None:
+        await work()
+
+    with pytest.raises(RuntimeError, match="cannot join itself"):
+        await work()
+
+    assert len(group) == 0
+
+
+async def test_a_flight_can_join_the_one_that_replaced_it_after_forget(db: FakeDB) -> None:
+    group = Coalescer()
+    replacement_up = asyncio.Event()
+
+    async def child() -> dict[str, int]:
+        await replacement_up.wait()
+        return await group.do("k", db.load, 1, delay=0.01)
+
+    async def work() -> dict[str, int]:
+        joining = asyncio.create_task(child())
+        assert group.forget("k") is True
+        replacement = asyncio.create_task(group.do("k", db.load, 1, delay=0.01))
+        await asyncio.sleep(0)
+        replacement_up.set()
+        await replacement
+        return await joining
+
+    assert await group.do("k", work) == {"id": 1}
+    assert db.calls == 1
+
+
+async def test_a_task_outliving_its_flight_can_join_a_later_one(db: FakeDB) -> None:
+    group = Coalescer()
+    outlived: asyncio.Task[dict[str, int]]
+    stranger_up = asyncio.Event()
+
+    async def later() -> dict[str, int]:
+        await stranger_up.wait()
+        return await group.do("k", db.load, 1, delay=0.01)
+
+    async def spawner() -> None:
+        nonlocal outlived
+        outlived = asyncio.create_task(later())
+
+    await group.do("k", spawner)
+    assert len(group) == 0
+
+    stranger = asyncio.create_task(group.do("k", db.load, 1, delay=0.01))
+    await asyncio.sleep(0)
+    stranger_up.set()
+
+    assert await outlived == {"id": 1}
+    await stranger
+
+
+async def test_a_flight_can_start_another_one(db: FakeDB) -> None:
+    group = Coalescer()
+
+    async def outer() -> dict[str, int]:
+        return await group.do("inner", db.load, 1)
+
+    assert await group.do("outer", outer) == {"id": 1}
+    assert len(group) == 0
 
 
 async def test_repr_reports_flights_in_the_air(db: FakeDB) -> None:

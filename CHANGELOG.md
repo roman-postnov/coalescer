@@ -6,6 +6,22 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- An unhashable argument that is not a list, dict, set or tuple now raises `TypeError` instead of
+  being keyed by a `repr()` of the call.
+- `@coalesce(noself=True)` raises `TypeError` where there is no `self` to leave out.
+
+### Fixed
+
+- The default key carries the function itself, not its module and qualified name, which closures
+  from one factory share.
+- Unhashable arguments are keyed by a snapshot of what they hold, not by a `repr()` that may hide
+  the state telling them apart.
+- `do()` raises `RuntimeError` instead of hanging when the work for a key calls `do()` for that
+  same key, which used to leave the key hanging for every later caller too.
+- `forget()` in another thread could make a settling flight's done callback raise `KeyError`.
+
 ## [0.1.0] — 2026-08-09
 
 First release: asyncio only, no dependencies.
