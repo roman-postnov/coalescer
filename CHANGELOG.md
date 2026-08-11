@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] — 2026-08-11
+
+### Added
+
+- `@coalesce` accepts any callable whose `__call__` is a coroutine function, not only functions
+  defined with `async def`.
+
 ### Changed
 
 - An unhashable argument that is not a list, dict, set or tuple now raises `TypeError` instead of
@@ -46,5 +53,6 @@ First release: asyncio only, no dependencies.
   `asyncio.run()`.
 - `py.typed` — the package ships its own annotations.
 
-[Unreleased]: https://github.com/roman-postnov/coalescer/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/roman-postnov/coalescer/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/roman-postnov/coalescer/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/roman-postnov/coalescer/releases/tag/v0.1.0

@@ -15,7 +15,7 @@ from coalescer._async_group import Coalescer
 from coalescer._decorators import coalesce
 from coalescer._keys import KeyBuilder, build_key, default_key_builder
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = [
     "Coalescer",
