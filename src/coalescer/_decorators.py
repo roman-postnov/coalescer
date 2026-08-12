@@ -48,7 +48,7 @@ def coalesce(
     group: Coalescer | None = None,
     timeout: float | None = None,
 ) -> _Decorated[P, T] | Callable[[Callable[P, Awaitable[T]]], _Decorated[P, T]]:
-    """Collapse concurrent calls with equal arguments into one execution.
+    """Collapse concurrent calls that share a key into one execution.
 
         @coalesce()
         async def get_article(article_id: int) -> dict:
@@ -65,17 +65,23 @@ def coalesce(
     :param key: Fixed key for every call, ignoring the arguments.
     :param key_builder: Called as ``key_builder(func, *args, **kwargs)``, the
         same way cache decorators call theirs, so a single callable can serve
-        both.
+        both synchronous and asynchronous code.
     :param noself: Leave ``self`` out of the key, so calls on different
         instances of the same class coalesce together.
-    :param group: Share one :class:`Coalescer` across several functions. By
-        default each decorated function gets its own, and their keys can never
-        collide.
+    :param group: Share one asynchronous :class:`Coalescer` across several
+        functions. By default each decorated function gets its own, and their
+        keys can never collide.
     :param timeout: Seconds this caller waits before giving up, raising
         ``asyncio.TimeoutError``. The deadline belongs to the caller, not to the
         flight: it never touches the shared work while somebody else is still
         waiting, and it starts when this call joins rather than at takeoff.
     """
+
+    if group is not None and not isinstance(group, Coalescer):
+        raise TypeError(
+            "@coalesce needs a coalescer.Coalescer for group=. The synchronous group cannot "
+            "coalesce coroutines. For synchronous functions use coalescer.sync.coalesce."
+        )
 
     def decorate(fn: Callable[P, Awaitable[T]]) -> _Decorated[P, T]:
         if not _is_async_callable(fn):

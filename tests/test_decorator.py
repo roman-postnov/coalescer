@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 
+import coalescer.sync
 from coalescer import Coalescer, coalesce
 from tests.helpers import FakeDB
 
@@ -246,3 +247,8 @@ async def test_a_sync_function_is_rejected_at_decoration_time() -> None:
 
     with pytest.raises(TypeError, match="async function"):
         coalesce()(get_article)  # type: ignore[arg-type]
+
+
+async def test_a_group_of_the_wrong_kind_is_rejected_at_decoration_time() -> None:
+    with pytest.raises(TypeError, match=r"needs a coalescer\.Coalescer"):
+        coalesce(group=coalescer.sync.Coalescer())  # type: ignore[call-overload]

@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `coalescer.sync.Coalescer` and `coalescer.sync.coalesce` deduplicate synchronous calls across
+  threads while sharing the async API's key builders and key semantics.
+
+### Changed
+
+- `@coalesce(group=...)` now rejects a `Coalescer` from the other API at decoration time.
+
 ## [0.2.0] — 2026-08-11
 
 ### Added

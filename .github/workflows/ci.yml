@@ -43,6 +43,7 @@ jobs:
         run: |
           uv run python examples/articles.py
           uv run python examples/token_refresh.py
+          uv run python examples/threaded_articles.py
 
   build:
     runs-on: ubuntu-latest
