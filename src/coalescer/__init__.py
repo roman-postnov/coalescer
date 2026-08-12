@@ -1,4 +1,4 @@
-"""Collapse concurrent duplicate async calls into a single execution.
+"""Collapse concurrent duplicate calls into a single execution.
 
 When several callers ask for the same thing at once, only the first call runs;
 the others wait for it and share its result. Duplicate concurrent work is pure
@@ -7,6 +7,8 @@ from a rate-limited upstream, or repopulating a cache entry that has just
 expired (a cache stampede).
 
 It is not a cache: keys live only as long as the work is in the air.
+
+This is the asyncio API; the same one for threads lives in ``coalescer.sync``.
 """
 
 from __future__ import annotations

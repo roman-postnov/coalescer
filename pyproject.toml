@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "coalescer"
 dynamic = ["version"]
-description = "Collapse concurrent duplicate async calls into a single execution — singleflight for asyncio: token refreshes, upstream calls, cache stampedes"
+description = "Collapse concurrent duplicate calls into a single execution — singleflight for asyncio and threads"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
@@ -21,6 +21,7 @@ keywords = [
     "concurrency",
     "rate-limiting",
     "asyncio",
+    "threading",
 ]
 classifiers = [
     "Development Status :: 4 - Beta",

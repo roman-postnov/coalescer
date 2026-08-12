@@ -6,9 +6,10 @@
 [![Python](https://img.shields.io/pypi/pyversions/coalescer.svg)](https://pypi.org/project/coalescer/)
 [![CI](https://github.com/roman-postnov/coalescer/actions/workflows/ci.yml/badge.svg)](https://github.com/roman-postnov/coalescer/actions/workflows/ci.yml)
 
-**Collapse concurrent duplicate async calls into a single execution.** Hang one decorator on an
-async function you already have: while a call is in flight, everyone asking for the same thing joins
-it instead of starting their own.
+**Collapse concurrent duplicate calls into a single execution.** Hang one decorator on a function
+you already have: while a call is in flight, everyone asking for the same thing joins it instead of
+starting their own. The default API is for asyncio; synchronous threaded code lives at
+`coalescer.sync`.
 
 ```python
 from coalescer import coalesce
@@ -70,10 +71,40 @@ Where this shows up:
 In all four the missing rule is the same: *while one call is in progress, everybody else waits for it
 instead of starting their own.* That is request coalescing, and it is all this library does.
 
+## Synchronous threads
+
+The same API is available for ordinary functions called from multiple threads:
+
+```python
+from coalescer.sync import coalesce
+
+
+@coalesce()
+def get_article(article_id: int) -> dict:
+    return load_article_from_db(article_id)
+```
+
+Or drive the synchronous group directly:
+
+```python
+from coalescer.sync import Coalescer
+
+group = Coalescer()
+article = group.do(f"article:{article_id}", load_article_from_db, article_id)
+```
+
+`coalescer.sync` coordinates threads you already use; it does not create any. The first caller for a
+key runs the function in its own thread, while the others block until it returns. Its decorator has
+the same `key`, `key_builder`, `noself` and `group` options as the async one.
+
+There is deliberately no synchronous `timeout` option. Python cannot safely stop an arbitrary
+blocking function, and a deadline that applied only to followers would treat the first caller
+differently. Put the timeout on the database, HTTP, or other blocking operation itself.
+
 ## Pairing with a cache
 
 `coalescer` replaces nothing in your stack — it guards the gap a cache cannot cover. The cache
-answers hits; `@coalesce` keeps the misses from multiplying. Any decorator that caches a coroutine
+answers hits; `@coalesce` keeps the misses from multiplying. Any decorator that caches a function
 composes the same way:
 
 ```python
@@ -97,8 +128,9 @@ Put the cache on the outside when a cache hit must stay as cheap as possible —
 `@coalesce` on the outside when the cache itself is remote and you would rather not send it a hundred
 identical `GET`s.
 
-Key builders stay compatible: `coalescer` calls `key_builder(func, *args, **kwargs)`, the convention
-cache decorators use, so one callable can be handed to both and they will agree on the key.
+Key builders stay compatible: both APIs call `key_builder(func, *args, **kwargs)`, the convention
+cache decorators use, so one callable can be handed to a cache, async coalescer, or sync coalescer
+and they will agree on the key.
 
 ## Without the decorator
 
@@ -142,7 +174,7 @@ async def get_article(article_id: int) -> dict: ...
 group.forget(...)
 ```
 
-## Options
+## Async options
 
 ```python
 @coalesce(
@@ -162,7 +194,7 @@ An argument that is none of those and cannot be hashed — a plain dataclass, sa
 `TypeError`: pass a `key_builder`, a fixed `key`, or `noself=True` when it is the instance a
 decorated method was called on.
 
-## Timeouts
+## Async timeouts
 
 Coalescing ties your latency to a call you did not start. You join a flight that began before you
 arrived, you cannot see how long it has been running, and you cannot hurry it along — so if the
@@ -208,6 +240,9 @@ somebody else is still waiting on it.
 **Work stops when nobody is left waiting.** If every caller is cancelled, the shared task is cancelled
 too — no orphaned queries running for results no one will read.
 
+Those cancellation guarantees belong to the async API. Synchronous work belongs to the first caller's
+thread and cannot be cancelled by the group; followers only wait for what that thread produces.
+
 **Failures are shared, not remembered.** An exception reaches every waiter of that flight, then the
 key is retired; the next call runs the function again. `coalescer` never caches anything, including
 errors.
@@ -219,7 +254,7 @@ Two details worth knowing before you deploy it:
 
 - **The result object is shared.** All waiters get the same object, so mutating it affects everyone.
   Same as any memory cache.
-- **`contextvars` come from the first caller.** The shared task inherits the context of whoever
+- **In async code, `contextvars` come from the first caller.** The shared task inherits the context of whoever
   started the flight, so a request id or tracing span inside the coalesced call belongs to that
   caller. Unavoidable when one call serves many.
 
@@ -227,17 +262,16 @@ Two details worth knowing before you deploy it:
 
 If you already know `golang.org/x/sync/singleflight`, here is the mapping:
 
-| `golang.org/x/sync/singleflight` | `coalescer` |
-|---|---|
-| `Group.Do(key, fn)` | `await group.do(key, fn, *args, **kwargs)` |
-| `Group.Forget(key)` | `group.forget(key)` |
-| `Group.DoChan` | not needed — wrap `do()` in `asyncio.wait_for` or a `TaskGroup` |
-| returns `shared bool` | not exposed |
-| no cancellation story | cancellation is per-caller, with the shared task refcounted |
+| `golang.org/x/sync/singleflight` | asyncio API | sync API |
+|---|---|---|
+| `Group.Do(key, fn)` | `await group.do(key, fn, *args, **kwargs)` | `group.do(key, fn, *args, **kwargs)` |
+| `Group.Forget(key)` | `group.forget(key)` | `group.forget(key)` |
+| `Group.DoChan` | use `asyncio.wait_for` or a `TaskGroup` | use your thread executor |
+| returns `shared bool` | not exposed | not exposed |
+| no cancellation story | cancellation is per-caller; work is refcounted | work runs in the first caller's thread |
 
 ## Roadmap
 
-- **A threaded implementation for synchronous code** at `coalescer.sync`, sharing the key logic.
 - **An optional Redis backend**, so coalescing also holds across processes. The local group always
   deduplicates in-process first; the backend only decides which *process* runs the work.
 
@@ -254,6 +288,7 @@ The examples double as documentation, so CI runs them too:
 ```bash
 uv run python examples/articles.py
 uv run python examples/token_refresh.py
+uv run python examples/threaded_articles.py
 ```
 
 ## License
