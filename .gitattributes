@@ -1,0 +1,2 @@
+# Social-preview generation assets are not library source; keep them out of GitHub's language statistics.
+assets/** linguist-vendored
